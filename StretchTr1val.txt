@@ -1,0 +1,366 @@
+--[[
+    Перемещаемое GUI для регулировки растяга
+    С функциями свернуть/закрыть (заголовок на всю ширину)
+    Stretch by Kirill_krykry228
+]]
+
+-- Автоматически получаем все необходимые сервисы
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local Camera = workspace.CurrentCamera
+
+-- Создаем GUI если его нет
+local gui = Instance.new("ScreenGui")
+gui.Name = "StretchGUI"
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.ResetOnSpawn = false
+
+local currentStretch = 1.0
+local dragToggle = false
+local dragInput = nil
+local dragStart = nil
+local framePos = nil
+local isMinimized = false
+
+-- Создаем основное окно
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 400, 0, 220)
+frame.Position = UDim2.new(0.5, -200, 0.5, -110)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BorderSizePixel = 3
+frame.BorderColor3 = Color3.fromRGB(255, 100, 0)
+frame.Active = true
+frame.ClipsDescendants = true
+frame.Parent = gui
+
+-- Создаем свернутое состояние
+local minimizedFrame = Instance.new("Frame")
+minimizedFrame.Size = UDim2.new(0, 400, 0, 40)
+minimizedFrame.Position = frame.Position
+minimizedFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+minimizedFrame.BorderSizePixel = 3
+minimizedFrame.BorderColor3 = Color3.fromRGB(255, 100, 0)
+minimizedFrame.Active = true
+minimizedFrame.Visible = false
+minimizedFrame.Parent = gui
+
+-- Заголовок для свернутого режима (на всю ширину)
+local minimizedTitle = Instance.new("TextLabel")
+minimizedTitle.Size = UDim2.new(1, 0, 1, 0) -- На всю ширину
+minimizedTitle.Position = UDim2.new(0, 0, 0, 0)
+minimizedTitle.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
+minimizedTitle.Text = "Stretch by Kirill_krykry228"
+minimizedTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizedTitle.Font = Enum.Font.SourceSansBold
+minimizedTitle.TextSize = 20
+minimizedTitle.TextXAlignment = Enum.TextXAlignment.Left
+minimizedTitle.TextYAlignment = Enum.TextYAlignment.Center
+minimizedTitle.Parent = minimizedFrame
+
+-- Кнопка развернуть для свернутого режима (поверх заголовка)
+local btnExpand = Instance.new("TextButton")
+btnExpand.Size = UDim2.new(0, 40, 1, 0)
+btnExpand.Position = UDim2.new(1, -40, 0, 0)
+btnExpand.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+btnExpand.Text = "+"
+btnExpand.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnExpand.Font = Enum.Font.SourceSansBold
+btnExpand.TextSize = 24
+btnExpand.ZIndex = 2 -- Поверх заголовка
+btnExpand.Parent = minimizedFrame
+
+-- Заголовок основного окна (НА ВСЮ ШИРИНУ)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40) -- На всю ширину
+title.Position = UDim2.new(0, 0, 0, 0)
+title.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
+title.Text = "Stretch by Tr1val"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 22
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextYAlignment = Enum.TextYAlignment.Center
+title.ZIndex = 1
+title.Parent = frame
+
+-- Контейнер для кнопок управления (поверх заголовка)
+local buttonContainer = Instance.new("Frame")
+buttonContainer.Size = UDim2.new(0, 75, 0, 40)
+buttonContainer.Position = UDim2.new(1, -80, 0, 0)
+buttonContainer.BackgroundTransparency = 1
+buttonContainer.ZIndex = 2 -- Поверх заголовка
+buttonContainer.Parent = frame
+
+-- Кнопка свернуть (поверх заголовка)
+local btnMinimize = Instance.new("TextButton")
+btnMinimize.Size = UDim2.new(0, 35, 0, 35)
+btnMinimize.Position = UDim2.new(0, 0, 0.5, -17.5)
+btnMinimize.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+btnMinimize.Text = "−"
+btnMinimize.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnMinimize.Font = Enum.Font.SourceSansBold
+btnMinimize.TextSize = 28
+btnMinimize.ZIndex = 3
+btnMinimize.Parent = buttonContainer
+
+-- Кнопка закрыть (поверх заголовка)
+local btnClose = Instance.new("TextButton")
+btnClose.Size = UDim2.new(0, 35, 0, 35)
+btnClose.Position = UDim2.new(0, 40, 0.5, -17.5)
+btnClose.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+btnClose.Text = "✕"
+btnClose.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnClose.Font = Enum.Font.SourceSansBold
+btnClose.TextSize = 24
+btnClose.ZIndex = 3
+btnClose.Parent = buttonContainer
+
+-- Декоративная линия
+local line = Instance.new("Frame")
+line.Size = UDim2.new(1, -30, 0, 2)
+line.Position = UDim2.new(0, 15, 0, 45)
+line.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
+line.BorderSizePixel = 0
+line.Parent = frame
+
+-- Текущее значение
+local valueLabel = Instance.new("TextLabel")
+valueLabel.Size = UDim2.new(1, 0, 0, 35)
+valueLabel.Position = UDim2.new(0, 0, 0, 50)
+valueLabel.BackgroundTransparency = 1
+valueLabel.Text = "Текущий: 1.00x"
+valueLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+valueLabel.Font = Enum.Font.SourceSans
+valueLabel.TextSize = 20
+valueLabel.Parent = frame
+
+-- Кнопка СБРОС (слева)
+local btnReset = Instance.new("TextButton")
+btnReset.Size = UDim2.new(0.45, -10, 0, 50)
+btnReset.Position = UDim2.new(0.03, 0, 0, 90)
+btnReset.BackgroundColor3 = Color3.fromRGB(80, 80, 255)
+btnReset.Text = "СБРОС"
+btnReset.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnReset.Font = Enum.Font.SourceSansBold
+btnReset.TextSize = 24
+btnReset.Parent = frame
+
+-- Кнопка растяжения (справа)
+local btnMinus = Instance.new("TextButton")
+btnMinus.Size = UDim2.new(0.45, -10, 0, 50)
+btnMinus.Position = UDim2.new(0.52, 0, 0, 90)
+btnMinus.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+btnMinus.Text = "РАСТЯНУТЬ −"
+btnMinus.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnMinus.Font = Enum.Font.SourceSansBold
+btnMinus.TextSize = 22
+btnMinus.Parent = frame
+
+-- Индикатор перетаскивания
+local dragHint = Instance.new("TextLabel")
+dragHint.Size = UDim2.new(1, 0, 0, 18)
+dragHint.Position = UDim2.new(0, 0, 1, -18)
+dragHint.BackgroundTransparency = 1
+dragHint.Text = "▼ Перетащи за заголовок ▼"
+dragHint.TextColor3 = Color3.fromRGB(180, 180, 180)
+dragHint.Font = Enum.Font.SourceSans
+dragHint.TextSize = 12
+dragHint.Parent = frame
+
+-- Функция сворачивания/разворачивания
+local function toggleMinimize()
+    isMinimized = not isMinimized
+    
+    if isMinimized then
+        local currentPos = frame.Position
+        minimizedFrame.Position = currentPos
+        frame.Visible = false
+        minimizedFrame.Visible = true
+    else
+        local currentPos = minimizedFrame.Position
+        frame.Position = currentPos
+        minimizedFrame.Visible = false
+        frame.Visible = true
+    end
+end
+
+-- Функция закрытия GUI
+local function closeGUI()
+    currentStretch = 1.0
+    gui:Destroy()
+    print("❌ GUI закрыто, растяг сброшен")
+end
+
+-- Обработчики кнопок
+btnMinimize.MouseButton1Click:Connect(toggleMinimize)
+btnExpand.MouseButton1Click:Connect(toggleMinimize)
+btnClose.MouseButton1Click:Connect(closeGUI)
+
+-- Функция обновления растяга
+local function updateStretch(value)
+    currentStretch = math.clamp(value, 0.2, 2.5)
+    valueLabel.Text = string.format("Текущий: %.2fx", currentStretch)
+    
+    if currentStretch < 0.8 then
+        valueLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+        valueLabel.Text = "⬇️ " .. string.format("%.2fx", currentStretch) .. " ⬇️"
+    elseif currentStretch > 1.2 then
+        valueLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+        valueLabel.Text = "⬆️ " .. string.format("%.2fx", currentStretch) .. " ⬆️"
+    else
+        valueLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        valueLabel.Text = string.format("Текущий: %.2fx", currentStretch)
+    end
+end
+
+-- Применение эффекта к камере
+RunService.RenderStepped:Connect(function()
+    Camera.CFrame = Camera.CFrame * CFrame.new(
+        0, 0, 0,
+        1, 0, 0,
+        0, currentStretch, 0,
+        0, 0, 1
+    )
+end)
+
+-- Функция для перетаскивания
+local function dragStartFunc(obj)
+    return function()
+        dragToggle = true
+        dragStart = UserInputService:GetMouseLocation()
+        framePos = obj.Position
+    end
+end
+
+local function dragEndFunc()
+    dragToggle = false
+    dragInput = nil
+end
+
+-- Обработчики перетаскивания (по заголовку)
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragStartFunc(frame)()
+    end
+end)
+
+title.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragEndFunc()
+    end
+end)
+
+-- Для свернутого режима
+minimizedTitle.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragStartFunc(minimizedFrame)()
+    end
+end)
+
+minimizedTitle.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragEndFunc()
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement and dragToggle then
+        local delta = UserInputService:GetMouseLocation() - dragStart
+        local currentObj = isMinimized and minimizedFrame or frame
+        currentObj.Position = UDim2.new(
+            framePos.X.Scale, 
+            framePos.X.Offset + delta.X,
+            framePos.Y.Scale, 
+            framePos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- Обработчики кнопок
+btnReset.MouseButton1Click:Connect(function()
+    updateStretch(1.0)
+end)
+
+btnMinus.MouseButton1Click:Connect(function()
+    updateStretch(currentStretch - 0.1)
+end)
+
+-- Регулировка колесиком мыши
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseWheel then
+        if input.Position.Z < 0 then
+            updateStretch(currentStretch - 0.1)
+        end
+    end
+end)
+
+-- Эффекты при наведении
+frame.MouseEnter:Connect(function()
+    frame.BorderColor3 = Color3.fromRGB(255, 150, 0)
+    frame.BorderSizePixel = 4
+end)
+
+frame.MouseLeave:Connect(function()
+    frame.BorderColor3 = Color3.fromRGB(255, 100, 0)
+    frame.BorderSizePixel = 3
+end)
+
+minimizedFrame.MouseEnter:Connect(function()
+    minimizedFrame.BorderColor3 = Color3.fromRGB(255, 150, 0)
+    minimizedFrame.BorderSizePixel = 4
+end)
+
+minimizedFrame.MouseLeave:Connect(function()
+    minimizedFrame.BorderColor3 = Color3.fromRGB(255, 100, 0)
+    minimizedFrame.BorderSizePixel = 3
+end)
+
+-- Эффекты наведения на кнопки
+btnReset.MouseEnter:Connect(function()
+    btnReset.BackgroundColor3 = Color3.fromRGB(120, 120, 255)
+end)
+
+btnReset.MouseLeave:Connect(function()
+    btnReset.BackgroundColor3 = Color3.fromRGB(80, 80, 255)
+end)
+
+btnMinus.MouseEnter:Connect(function()
+    btnMinus.BackgroundColor3 = Color3.fromRGB(200, 70, 70)
+end)
+
+btnMinus.MouseLeave:Connect(function()
+    btnMinus.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+end)
+
+btnMinimize.MouseEnter:Connect(function()
+    btnMinimize.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+end)
+
+btnMinimize.MouseLeave:Connect(function()
+    btnMinimize.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+end)
+
+btnClose.MouseEnter:Connect(function()
+    btnClose.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+end)
+
+btnClose.MouseLeave:Connect(function()
+    btnClose.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+end)
+
+btnExpand.MouseEnter:Connect(function()
+    btnExpand.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+end)
+
+btnExpand.MouseLeave:Connect(function()
+    btnExpand.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+end)
+
+print("✅ Stretch by Kirill_krykry228 загружен!")
+print("📱 Заголовок на всю ширину, кнопки поверх")
+print("🎮 Кнопки: [СБРОС] слева, [РАСТЯНУТЬ] справа")
+print("🔄 Нажми СБРОС для возврата к 1.0")
