@@ -1,7 +1,7 @@
 --[[
     Перемещаемое GUI для регулировки растяга
     С функциями свернуть/закрыть (заголовок на всю ширину)
-    Stretch by Kirill_krykry228
+    Stretch by Kernel Scripts
 ]]
 
 -- Автоматически получаем все необходимые сервисы
@@ -53,7 +53,7 @@ local minimizedTitle = Instance.new("TextLabel")
 minimizedTitle.Size = UDim2.new(1, 0, 1, 0) -- На всю ширину
 minimizedTitle.Position = UDim2.new(0, 0, 0, 0)
 minimizedTitle.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
-minimizedTitle.Text = "Stretch by Kirill_krykry228"
+minimizedTitle.Text = "Stretch by Kernel Scripts"
 minimizedTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 minimizedTitle.Font = Enum.Font.SourceSansBold
 minimizedTitle.TextSize = 20
@@ -78,7 +78,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0, 40) -- На всю ширину
 title.Position = UDim2.new(0, 0, 0, 0)
 title.BackgroundColor3 = Color3.fromRGB(255, 100, 0)
-title.Text = "Stretch by Tr1val"
+title.Text = "Stretch by Kernel Scripts"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.SourceSansBold
 title.TextSize = 22
@@ -360,7 +360,8 @@ btnExpand.MouseLeave:Connect(function()
     btnExpand.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
 end)
 
-print("✅ Stretch by Kirill_krykry228 загружен!")
+print("✅ Stretch by Kernel Scripts загружен!")
 print("📱 Заголовок на всю ширину, кнопки поверх")
 print("🎮 Кнопки: [СБРОС] слева, [РАСТЯНУТЬ] справа")
+
 print("🔄 Нажми СБРОС для возврата к 1.0")
